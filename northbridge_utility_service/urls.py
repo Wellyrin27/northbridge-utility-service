@@ -21,6 +21,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, Sp
 from tags.views import TagViewSet
 from categories.views import CategoryViewSet
 from books.views import BookViewSet
+from books.web_views import book_list, book_detail
 
 # Настройка DRF router
 router = DefaultRouter()
@@ -35,4 +36,7 @@ urlpatterns = [
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path('docs/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
+    # Веб-интерфейс
+    path('', book_list, name='book-list'),
+    path('books/<int:book_id>/', book_detail, name='book-detail'),
 ]
