@@ -32,10 +32,12 @@ router.register(r'books', BookViewSet, basename='book')
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/v1/', include(router.urls)),
+
     # Swagger документация
-    path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
-    path('docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
-    path('docs/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
+    # path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
+    # path('docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
+    # path('docs/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
+
     # Веб-интерфейс
     path('', book_list, name='book-list'),
     path('books/<int:book_id>/', book_detail, name='book-detail'),
