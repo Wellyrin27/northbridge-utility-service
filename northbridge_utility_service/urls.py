@@ -16,10 +16,18 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from tags.views import TagViewSet
+from categories.views import CategoryViewSet
+from books.views import BookViewSet
+
+# Настройка DRF router
+router = DefaultRouter()
+router.register(r'tags', TagViewSet, basename='tag')
+router.register(r'categories', CategoryViewSet, basename='category')
+router.register(r'books', BookViewSet, basename='book')
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/v1/tags/', include('tags.urls')),
-    path('api/v1/categories/', include('categories.urls')),
-    path('api/v1/books/', include('books.urls')),
+    path('api/v1/', include(router.urls)),
 ]
