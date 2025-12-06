@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ book.name }} - Библиотека книг{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8 max-w-4xl">
+    <a href="{% url 'book-list' %}" class="text-primary hover:underline mb-4 inline-block">
+        ← Назад к списку
+    </a>
+    
+    <div class="bg-card border border-border rounded-lg overflow-hidden">
+        <!-- Обложка -->
+        <div class="w-full h-64 bg-gray-300 flex items-center justify-center">
+            <span class="text-gray-600 font-semibold text-2xl text-center px-8">{{ book.name }}</span>
+        </div>
+        
+        <!-- Информация о книге -->
+        <div class="p-6">
+            <h1 class="text-3xl font-bold mb-4">{{ book.name }}</h1>
+            
+            <!-- Категория -->
+            <div class="mb-4">
+                <span class="px-3 py-1 rounded-md bg-secondary text-secondary-foreground text-sm">
+                    {{ book.category.name }}
+                </span>
+            </div>
+            
+            <!-- Теги -->
+            {% if book.tags.all %}
+            <div class="mb-6 flex flex-wrap gap-2">
+                {% for tag in book.tags.all %}
+                <span class="px-3 py-1 rounded-md bg-secondary text-secondary-foreground text-sm">
+                    {{ tag.name }}
+                </span>
+                {% endfor %}
+            </div>
+            {% endif %}
+            
+            <!-- Описание -->
+            {% if book.description %}
+            <div class="mb-6">
+                <h2 class="text-xl font-semibold mb-2">Описание</h2>
+                <p class="text-muted-foreground whitespace-pre-wrap">{{ book.description }}</p>
+            </div>
+            {% endif %}
+            
+            <!-- Даты -->
+            <div class="border-t border-border pt-4 mt-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-muted-foreground">
+                    <div>
+                        <span class="font-semibold">Дата создания:</span>
+                        <span>{{ book.created_at|date:"d.m.Y H:i" }}</span>
+                    </div>
+                    <div>
+                        <span class="font-semibold">Дата обновления:</span>
+                        <span>{{ book.updated_at|date:"d.m.Y H:i" }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

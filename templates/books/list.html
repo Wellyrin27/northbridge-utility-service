@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+
+{% block title %}Библиотека книг{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold mb-8">Библиотека книг</h1>
+    
+    <!-- Фильтр по категориям -->
+    <div class="mb-8">
+        <div class="flex flex-wrap gap-2">
+            <a href="{% url 'book-list' %}" 
+               class="px-4 py-2 rounded-md border border-border bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground transition-colors {% if not selected_category %}bg-primary text-primary-foreground{% endif %}">
+                Все категории
+            </a>
+            {% for category in categories %}
+            <a href="{% url 'book-list' %}?category={{ category.id }}" 
+               class="px-4 py-2 rounded-md border border-border bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground transition-colors {% if selected_category and selected_category.id == category.id %}bg-primary text-primary-foreground{% endif %}">
+                {{ category.name }}
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- Список книг -->
+    <div id="books-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {% for book in books %}
+        <a href="{% url 'book-detail' book.id %}" class="block">
+            <div class="bg-card border border-border rounded-lg overflow-hidden hover:shadow-lg transition-shadow">
+                <!-- Обложка -->
+                <div class="w-full h-48 bg-gray-300 flex items-center justify-center">
+                    <span class="text-gray-600 font-semibold text-center px-4">{{ book.name }}</span>
+                </div>
+                
+                <!-- Информация о книге -->
+                <div class="p-4">
+                    <h3 class="font-semibold text-lg mb-2 line-clamp-2">{{ book.name }}</h3>
+                    
+                    <!-- Категория -->
+                    <div class="mb-2">
+                        <span class="text-sm text-muted-foreground">{{ book.category.name }}</span>
+                    </div>
+                    
+                    <!-- Теги -->
+                    <div class="flex flex-wrap gap-1">
+                        {% for tag in book.tags.all|slice:":1" %}
+                        <span class="px-2 py-1 text-xs rounded-md bg-secondary text-secondary-foreground">{{ tag.name }}</span>
+                        {% endfor %}
+                        {% if book.tags.count > 1 %}
+                        <span class="px-2 py-1 text-xs rounded-md bg-secondary text-secondary-foreground">
+                            +{{ book.tags.count|add:"-1" }}
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </a>
+        {% empty %}
+        <div class="col-span-full text-center py-12">
+            <p class="text-muted-foreground text-lg">Книги не найдены</p>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <!-- Кнопка "Показать еще" -->
+    {% if has_more %}
+    <div class="mt-8 text-center">
+        <button id="load-more-btn" 
+                class="px-6 py-3 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+                data-cursor="{{ next_cursor }}"
+                data-category="{% if selected_category %}{{ selected_category.id }}{% endif %}">
+            Показать еще
+        </button>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const loadMoreBtn = document.getElementById('load-more-btn');
+    if (!loadMoreBtn) return;
+    
+    let isLoading = false;
+    
+    loadMoreBtn.addEventListener('click', function() {
+        if (isLoading) return;
+        
+        isLoading = true;
+        loadMoreBtn.disabled = true;
+        loadMoreBtn.textContent = 'Загрузка...';
+        
+        const cursor = loadMoreBtn.dataset.cursor;
+        const category = loadMoreBtn.dataset.category;
+        const url = new URL(window.location.origin + '{% url "book-list" %}');
+        if (category) {
+            url.searchParams.set('category', category);
+        }
+        url.searchParams.set('cursor', cursor);
+        
+        fetch(url, {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            const container = document.getElementById('books-container');
+            
+            data.books.forEach(book => {
+                const bookCard = createBookCard(book);
+                container.appendChild(bookCard);
+            });
+            
+            if (data.has_more) {
+                loadMoreBtn.dataset.cursor = data.next_cursor;
+                loadMoreBtn.disabled = false;
+                loadMoreBtn.textContent = 'Показать еще';
+            } else {
+                loadMoreBtn.remove();
+            }
+            
+            isLoading = false;
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            loadMoreBtn.disabled = false;
+            loadMoreBtn.textContent = 'Показать еще';
+            isLoading = false;
+        });
+    });
+    
+    function createBookCard(book) {
+        const link = document.createElement('a');
+        link.href = `/books/${book.id}/`;
+        link.className = 'block';
+        
+        const card = document.createElement('div');
+        card.className = 'bg-card border border-border rounded-lg overflow-hidden hover:shadow-lg transition-shadow';
+        
+        // Обложка
+        const cover = document.createElement('div');
+        cover.className = 'w-full h-48 bg-gray-300 flex items-center justify-center';
+        const coverText = document.createElement('span');
+        coverText.className = 'text-gray-600 font-semibold text-center px-4';
+        coverText.textContent = book.name;
+        cover.appendChild(coverText);
+        
+        // Информация
+        const info = document.createElement('div');
+        info.className = 'p-4';
+        
+        const title = document.createElement('h3');
+        title.className = 'font-semibold text-lg mb-2 line-clamp-2';
+        title.textContent = book.name;
+        info.appendChild(title);
+        
+        const category = document.createElement('div');
+        category.className = 'mb-2';
+        const categorySpan = document.createElement('span');
+        categorySpan.className = 'text-sm text-muted-foreground';
+        categorySpan.textContent = book.category;
+        category.appendChild(categorySpan);
+        info.appendChild(category);
+        
+        // Теги
+        const tagsDiv = document.createElement('div');
+        tagsDiv.className = 'flex flex-wrap gap-1';
+        
+        if (book.tags.length > 0) {
+            const firstTag = document.createElement('span');
+            firstTag.className = 'px-2 py-1 text-xs rounded-md bg-secondary text-secondary-foreground';
+            firstTag.textContent = book.tags[0].name;
+            tagsDiv.appendChild(firstTag);
+        }
+        
+        if (book.tags.length > 1) {
+            const moreTag = document.createElement('span');
+            moreTag.className = 'px-2 py-1 text-xs rounded-md bg-secondary text-secondary-foreground';
+            moreTag.textContent = '+' + (book.tags.length - 1);
+            tagsDiv.appendChild(moreTag);
+        }
+        
+        info.appendChild(tagsDiv);
+        
+        card.appendChild(cover);
+        card.appendChild(info);
+        link.appendChild(card);
+        
+        return link;
+    }
+});
+</script>
+{% endblock %}
+
