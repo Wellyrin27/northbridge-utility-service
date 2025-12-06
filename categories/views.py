@@ -1,107 +1,26 @@
-import json
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods
-from django.conf import settings
+from rest_framework import viewsets, status
+from rest_framework.response import Response
 from .models import Category
+from .serializers import CategorySerializer
+from northbridge_utility_service.permissions import TokenRequiredForWrite
 
 
-def check_token(request):
-    """Проверка токена из заголовка Authorization"""
-    auth_header = request.headers.get('Authorization', '')
-    if not auth_header.startswith('Bearer '):
-        return False
-    token = auth_header.replace('Bearer ', '')
-    return token == settings.API_TOKEN
-
-
-@csrf_exempt
-@require_http_methods(["GET", "POST"])
-def category_list(request):
-    """Список всех категорий (GET) или создание новой категории (POST)"""
-    if request.method == 'GET':
-        categories = Category.objects.filter(deleted_at__isnull=True)
-        data = [{
-            'id': category.id,
-            'name': category.name,
-            'created_at': category.created_at.isoformat(),
-            'updated_at': category.updated_at.isoformat(),
-            'deleted_at': category.deleted_at.isoformat() if category.deleted_at else None,
-        } for category in categories]
-        return JsonResponse(data, safe=False)
+class CategoryViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet для работы с категориями.
+    GET - доступен всем
+    POST/PUT/DELETE - требуют токен в заголовке Authorization: Bearer <token>
+    """
+    queryset = Category.objects.filter(deleted_at__isnull=True)
+    serializer_class = CategorySerializer
+    permission_classes = [TokenRequiredForWrite]
     
-    elif request.method == 'POST':
-        if not check_token(request):
-            return JsonResponse({'error': 'Unauthorized. Invalid or missing token.'}, status=401)
-        
-        try:
-            body = json.loads(request.body)
-            name = body.get('name')
-            if not name:
-                return JsonResponse({'error': 'Name is required'}, status=400)
-            
-            try:
-                category = Category.objects.create(name=name)
-            except Exception as e:
-                return JsonResponse({'error': f'Failed to create category: {str(e)}'}, status=400)
-            
-            return JsonResponse({
-                'id': category.id,
-                'name': category.name,
-                'created_at': category.created_at.isoformat(),
-                'updated_at': category.updated_at.isoformat(),
-                'deleted_at': category.deleted_at.isoformat() if category.deleted_at else None,
-            }, status=201)
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'Invalid JSON'}, status=400)
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=400)
-
-
-@csrf_exempt
-@require_http_methods(["GET", "PUT", "DELETE"])
-def category_detail(request, category_id):
-    """Получение (GET), обновление (PUT) или удаление (DELETE) категории"""
-    try:
-        category = Category.objects.get(id=category_id, deleted_at__isnull=True)
-    except Category.DoesNotExist:
-        return JsonResponse({'error': 'Category not found'}, status=404)
+    def get_queryset(self):
+        """Возвращает только неудаленные категории"""
+        return Category.objects.filter(deleted_at__isnull=True).order_by('name')
     
-    if request.method == 'GET':
-        return JsonResponse({
-            'id': category.id,
-            'name': category.name,
-            'created_at': category.created_at.isoformat(),
-            'updated_at': category.updated_at.isoformat(),
-            'deleted_at': category.deleted_at.isoformat() if category.deleted_at else None,
-        })
-    
-    elif request.method == 'PUT':
-        if not check_token(request):
-            return JsonResponse({'error': 'Unauthorized. Invalid or missing token.'}, status=401)
-        
-        try:
-            body = json.loads(request.body)
-            name = body.get('name')
-            if name:
-                category.name = name
-                category.save()
-            
-            return JsonResponse({
-                'id': category.id,
-                'name': category.name,
-                'created_at': category.created_at.isoformat(),
-                'updated_at': category.updated_at.isoformat(),
-                'deleted_at': category.deleted_at.isoformat() if category.deleted_at else None,
-            })
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'Invalid JSON'}, status=400)
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=400)
-    
-    elif request.method == 'DELETE':
-        if not check_token(request):
-            return JsonResponse({'error': 'Unauthorized. Invalid or missing token.'}, status=401)
-        
-        category.delete()  # Soft delete
-        return JsonResponse({'message': 'Category deleted successfully'}, status=200)
+    def destroy(self, request, *args, **kwargs):
+        """Soft delete вместо физического удаления"""
+        instance = self.get_object()
+        instance.delete()  # Вызывает soft delete
+        return Response(status=status.HTTP_200_OK)
